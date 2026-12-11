@@ -18,6 +18,14 @@ const defaultState = {
     { id: "msg-1", personId: "sam", from: "them", text: "Want to study for the project review together?", time: "9:32 AM" },
   ],
   shares: [],
+  settings: {
+    brightness: 100,
+    compact: false,
+    emailNotifications: false,
+    notificationEmail: "",
+    reminder: "daily",
+    weekStart: 0,
+  },
 };
 
 let state = loadState();
@@ -25,6 +33,9 @@ let currentDate = new Date();
 let currentView = "assignments";
 let searchQuery = "";
 let assignmentFilter = "all";
+const ACCOUNTS_KEY = "happyhelpers-accounts-v1";
+const SESSION_KEY = "happyhelpers-session-v1";
+let currentAccount = getCurrentAccount();
 
 const calendarView = document.querySelector("#calendarView");
 const taskView = document.querySelector("#taskView");
@@ -32,7 +43,7 @@ const viewTitle = document.querySelector("#viewTitle");
 
 function loadState() {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const stored = JSON.parse(localStorage.getItem(getStateStorageKey()));
     if (stored && Array.isArray(stored.calendars) && Array.isArray(stored.events)) {
       return {
         ...structuredClone(defaultState),
@@ -41,6 +52,7 @@ function loadState() {
         messages: Array.isArray(stored.messages) ? stored.messages : [],
         shares: Array.isArray(stored.shares) ? stored.shares : [],
         hiddenCalendars: Array.isArray(stored.hiddenCalendars) ? stored.hiddenCalendars : [],
+        settings: { ...structuredClone(defaultState.settings), ...(stored.settings || {}) },
       };
     }
   } catch (error) {
@@ -50,7 +62,29 @@ function loadState() {
 }
 
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  localStorage.setItem(getStateStorageKey(), JSON.stringify(state));
+}
+
+function getStateStorageKey() {
+  return currentAccount ? `${STORAGE_KEY}:${currentAccount.id}` : STORAGE_KEY;
+}
+
+function getAccounts() {
+  try {
+    return JSON.parse(localStorage.getItem(ACCOUNTS_KEY)) || [];
+  } catch (error) {
+    console.warn("Could not load accounts", error);
+    return [];
+  }
+}
+
+function getCurrentAccount() {
+  try {
+    const accountId = sessionStorage.getItem(SESSION_KEY);
+    return getAccounts().find((account) => account.id === accountId) || null;
+  } catch (error) {
+    return null;
+  }
 }
 
 function uid(prefix) {
@@ -215,10 +249,12 @@ function monthTitle() {
 function renderMonth() {
   viewTitle.textContent = monthTitle();
   const first = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-  const start = addDays(first, -first.getDay());
+  const weekStart = state.settings?.weekStart || 0;
+  const start = addDays(first, -((first.getDay() - weekStart + 7) % 7));
   const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const orderedWeekdays = [...weekdayNames.slice(weekStart), ...weekdayNames.slice(0, weekStart)];
   const events = visibleEvents();
-  let html = `<div class="weekday-row">${weekdayNames.map((name) => `<span>${name}</span>`).join("")}</div>`;
+  let html = `<div class="weekday-row">${orderedWeekdays.map((name) => `<span>${name}</span>`).join("")}</div>`;
   html += `<div class="month-grid-wrap"><div class="month-grid">`;
   for (let index = 0; index < 42; index++) {
     const day = addDays(start, index);
@@ -242,7 +278,8 @@ function renderMonth() {
 
 function renderWeek() {
   viewTitle.textContent = `Week of ${currentDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-  const start = addDays(currentDate, -currentDate.getDay());
+  const weekStart = state.settings?.weekStart || 0;
+  const start = addDays(currentDate, -((currentDate.getDay() - weekStart + 7) % 7));
   calendarView.innerHTML = renderTimedGrid(start, 7);
   addGridListeners();
 }
@@ -719,12 +756,174 @@ document.querySelector("#shareForm").addEventListener("submit", async (event) =>
   setTimeout(closeShareModal, method === "email" ? 300 : 700);
 });
 
+let authMode = "login";
+
+function initialsFor(name) {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join("") || "GH";
+}
+
+async function hashPassword(password, salt) {
+  const bytes = new TextEncoder().encode(`${salt}:${password}`);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function openAuthModal(mode = "login") {
+  authMode = mode;
+  document.querySelector("#authError").textContent = "";
+  document.querySelector("#authForm").reset();
+  document.querySelectorAll("[data-auth-tab]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.authTab === mode);
+  });
+  document.querySelector("#authModalTitle").textContent = mode === "signup" ? "Create account" : "Log in";
+  document.querySelector("#authSubmitButton").textContent = mode === "signup" ? "Create account" : "Log in";
+  document.querySelector("#displayNameField").classList.toggle("hidden", mode !== "signup");
+  document.querySelector("#authPassword").autocomplete = mode === "signup" ? "new-password" : "current-password";
+  document.querySelector("#profileMenu").classList.remove("open");
+  document.querySelector("#authModal").classList.remove("hidden");
+  document.querySelector("#authIdentity").focus();
+}
+
+function closeAuthModal() {
+  document.querySelector("#authModal").classList.add("hidden");
+  document.querySelector("#authError").textContent = "";
+}
+
+function renderProfile() {
+  const name = currentAccount?.displayName || "Guest";
+  document.querySelector("#profileName").textContent = name;
+  document.querySelector("#profileSubtext").textContent = currentAccount ? currentAccount.identity : "Local account";
+  document.querySelector("#profileAvatar").textContent = currentAccount ? initialsFor(name) : "GH";
+  document.querySelector("#profileLoginButton").classList.toggle("hidden", Boolean(currentAccount));
+  document.querySelector("#profileSignOutButton").classList.toggle("hidden", !currentAccount);
+}
+
+document.querySelector("#profileButton").addEventListener("click", (event) => {
+  event.stopPropagation();
+  document.querySelector("#profileMenu").classList.toggle("open");
+});
+document.querySelector("#profileLoginButton").addEventListener("click", () => openAuthModal("login"));
+document.querySelector("#profileSettingsButton").addEventListener("click", () => {
+  document.querySelector("#profileMenu").classList.remove("open");
+  openSettingsModal();
+});
+document.querySelector("#profileSignOutButton").addEventListener("click", () => {
+  sessionStorage.removeItem(SESSION_KEY);
+  currentAccount = null;
+  state = loadState();
+  document.querySelector("#profileMenu").classList.remove("open");
+  applySettings();
+  renderProfile();
+  render();
+});
+document.querySelectorAll("[data-auth-tab]").forEach((button) => {
+  button.addEventListener("click", () => openAuthModal(button.dataset.authTab));
+});
+document.querySelector("#closeAuthModal").addEventListener("click", closeAuthModal);
+document.querySelector("#cancelAuthModal").addEventListener("click", closeAuthModal);
+document.querySelector("#authModal").addEventListener("click", (event) => {
+  if (event.target.id === "authModal") closeAuthModal();
+});
+document.querySelector("#authForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const identity = document.querySelector("#authIdentity").value.trim().toLowerCase();
+  const password = document.querySelector("#authPassword").value;
+  const error = document.querySelector("#authError");
+  if (!identity || password.length < 6) {
+    error.textContent = "Enter a valid identity and a password of at least 6 characters.";
+    return;
+  }
+  const accounts = getAccounts();
+  if (authMode === "signup") {
+    const displayName = document.querySelector("#authDisplayName").value.trim();
+    if (!displayName) {
+      error.textContent = "Enter a display name.";
+      return;
+    }
+    if (accounts.some((account) => account.identity === identity)) {
+      error.textContent = "That email or username is already in use.";
+      return;
+    }
+    const id = uid("account");
+    const salt = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const passwordHash = await hashPassword(password, salt);
+    accounts.push({ id, identity, displayName, salt, passwordHash });
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+    const account = accounts.at(-1);
+    localStorage.setItem(`${STORAGE_KEY}:${id}`, JSON.stringify(structuredClone(defaultState)));
+    currentAccount = account;
+    sessionStorage.setItem(SESSION_KEY, id);
+  } else {
+    const account = accounts.find((item) => item.identity === identity);
+    if (!account || await hashPassword(password, account.salt) !== account.passwordHash) {
+      error.textContent = "Email or password is incorrect.";
+      return;
+    }
+    currentAccount = account;
+    sessionStorage.setItem(SESSION_KEY, account.id);
+  }
+  state = loadState();
+  closeAuthModal();
+  applySettings();
+  renderProfile();
+  render();
+});
+
+function openSettingsModal() {
+  const settings = state.settings || structuredClone(defaultState.settings);
+  document.querySelector("#brightnessSetting").value = settings.brightness;
+  document.querySelector("#compactSetting").checked = settings.compact;
+  document.querySelector("#emailNotificationsSetting").checked = settings.emailNotifications;
+  document.querySelector("#notificationEmailSetting").value = settings.notificationEmail || currentAccount?.identity || "";
+  document.querySelector("#reminderSetting").value = settings.reminder;
+  document.querySelector("#weekStartSetting").value = String(settings.weekStart);
+  document.querySelector("#settingsModal").classList.remove("hidden");
+}
+
+function closeSettingsModal() {
+  document.querySelector("#settingsModal").classList.add("hidden");
+}
+
+function applySettings() {
+  const settings = state.settings || defaultState.settings;
+  document.documentElement.style.filter = `brightness(${settings.brightness}%)`;
+  document.body.classList.toggle("compact-view", Boolean(settings.compact));
+}
+
+document.querySelector("#closeSettingsModal").addEventListener("click", closeSettingsModal);
+document.querySelector("#cancelSettingsModal").addEventListener("click", closeSettingsModal);
+document.querySelector("#settingsModal").addEventListener("click", (event) => {
+  if (event.target.id === "settingsModal") closeSettingsModal();
+});
+document.querySelector("#settingsForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  state.settings = {
+    brightness: Number(document.querySelector("#brightnessSetting").value),
+    compact: document.querySelector("#compactSetting").checked,
+    emailNotifications: document.querySelector("#emailNotificationsSetting").checked,
+    notificationEmail: document.querySelector("#notificationEmailSetting").value.trim(),
+    reminder: document.querySelector("#reminderSetting").value,
+    weekStart: Number(document.querySelector("#weekStartSetting").value),
+  };
+  saveState();
+  applySettings();
+  closeSettingsModal();
+});
+
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeEventModal();
     closeCalendarModal();
     closeShareModal();
+    closeAuthModal();
+    closeSettingsModal();
     document.querySelector("#viewMenu").classList.remove("open");
+    document.querySelector("#profileMenu").classList.remove("open");
+  }
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.closest(".sidebar-footer")) {
+    document.querySelector("#profileMenu").classList.remove("open");
   }
 });
 
@@ -735,4 +934,6 @@ if (!state.events.some((event) => event.task)) {
   });
   saveState();
 }
+applySettings();
+renderProfile();
 render();

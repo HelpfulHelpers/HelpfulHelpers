@@ -55,13 +55,27 @@
 
         <div class="sidebar-footer">
           <button class="profile-button" type="button" id="profileButton">
-            <span class="avatar">JD</span>
+            <span class="avatar" id="profileAvatar">JD</span>
             <span class="profile-copy">
-              <strong>Jordan Davis</strong>
-              <small>Personal account</small>
+              <strong id="profileName">Guest</strong>
+              <small id="profileSubtext">Local account</small>
             </span>
             <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4" r="1"/><circle cx="10" cy="10" r="1"/><circle cx="10" cy="16" r="1"/></svg>
           </button>
+          <div class="profile-menu" id="profileMenu" role="menu">
+            <button type="button" id="profileSettingsButton">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.8 1.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V20h-2.6v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1-1.8-1.8.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H4v-2.6h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1L7.1 6l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V4.5h2.6v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1 1.8 1.8-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1h.2v2.6h-.2a1.7 1.7 0 0 0-1.2.8z"/></svg>
+              Settings
+            </button>
+            <button type="button" id="profileLoginButton">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/></svg>
+              Log in
+            </button>
+            <button type="button" id="profileSignOutButton" class="hidden">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 17l-5-5 5-5M9 12h12M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/></svg>
+              Sign out
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -242,6 +256,99 @@
             <span class="action-spacer"></span>
             <button class="secondary-button" id="cancelShareModal" type="button">Cancel</button>
             <button class="primary-button" type="submit" id="shareSubmitButton">Share calendar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="authModal">
+      <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+        <div class="modal-header">
+          <h2 id="authModalTitle">Log in</h2>
+          <button class="icon-button" id="closeAuthModal" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          </button>
+        </div>
+        <div class="auth-tabs" role="tablist">
+          <button class="active" type="button" data-auth-tab="login">Log in</button>
+          <button type="button" data-auth-tab="signup">Create account</button>
+        </div>
+        <form id="authForm">
+          <label class="field" id="displayNameField">
+            <span>Display name</span>
+            <input id="authDisplayName" type="text" placeholder="Jordan Davis" autocomplete="name" />
+          </label>
+          <label class="field">
+            <span>Email or username</span>
+            <input id="authIdentity" type="text" placeholder="you@example.com" autocomplete="username" required />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="authPassword" type="password" placeholder="At least 6 characters" autocomplete="current-password" required minlength="6" />
+          </label>
+          <p class="auth-error" id="authError" role="alert"></p>
+          <div class="modal-actions">
+            <span class="action-spacer"></span>
+            <button class="secondary-button" id="cancelAuthModal" type="button">Cancel</button>
+            <button class="primary-button" type="submit" id="authSubmitButton">Log in</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="settingsModal">
+      <div class="modal settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+        <div class="modal-header">
+          <h2 id="settingsModalTitle">Settings</h2>
+          <button class="icon-button" id="closeSettingsModal" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          </button>
+        </div>
+        <form id="settingsForm">
+          <div class="settings-section">
+            <h3>Appearance</h3>
+            <label class="setting-row">
+              <span><strong>Brightness</strong><small>Adjust the app brightness</small></span>
+              <input id="brightnessSetting" type="range" min="85" max="115" value="100" />
+            </label>
+            <label class="setting-row">
+              <span><strong>Compact view</strong><small>Fit more assignments on screen</small></span>
+              <input id="compactSetting" type="checkbox" class="toggle-setting" />
+            </label>
+          </div>
+          <div class="settings-section">
+            <h3>Notifications</h3>
+            <label class="setting-row">
+              <span><strong>Email notifications</strong><small>Receive reminders and shared-calendar updates</small></span>
+              <input id="emailNotificationsSetting" type="checkbox" class="toggle-setting" />
+            </label>
+            <label class="field">
+              <span>Notification email</span>
+              <input id="notificationEmailSetting" type="email" placeholder="you@example.com" />
+            </label>
+            <label class="field">
+              <span>Reminder schedule</span>
+              <select id="reminderSetting">
+                <option value="none">No reminders</option>
+                <option value="daily">Daily summary</option>
+                <option value="weekly">Weekly summary</option>
+              </select>
+            </label>
+          </div>
+          <div class="settings-section">
+            <h3>Calendar</h3>
+            <label class="field">
+              <span>Week starts on</span>
+              <select id="weekStartSetting">
+                <option value="0">Sunday</option>
+                <option value="1">Monday</option>
+              </select>
+            </label>
+          </div>
+          <div class="modal-actions">
+            <span class="action-spacer"></span>
+            <button class="secondary-button" id="cancelSettingsModal" type="button">Cancel</button>
+            <button class="primary-button" type="submit">Save settings</button>
           </div>
         </form>
       </div>
