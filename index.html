@@ -38,6 +38,11 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
             <span>Calendar</span>
           </button>
+          <button class="nav-item" type="button" data-nav="messages">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3v-18a3 3 0 0 1 3-3h11a4 4 0 0 1 4 4z"/><path d="M7.5 8h9M7.5 12h6"/></svg>
+            <span>Messages</span>
+            <span class="nav-count" id="messageCount">0</span>
+          </button>
         </nav>
 
         <div class="calendar-section">
@@ -73,6 +78,10 @@
             <h1 id="viewTitle"></h1>
           </div>
           <div class="topbar-actions">
+            <button class="share-button" id="shareButton" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.5M8.2 13.2l7.6 4.5"/></svg>
+              Share
+            </button>
             <button class="icon-button search-button" id="searchButton" type="button" aria-label="Search">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
             </button>
@@ -182,6 +191,57 @@
             <span class="action-spacer"></span>
             <button class="secondary-button" id="cancelCalendarModal" type="button">Cancel</button>
             <button class="primary-button" type="submit">Create calendar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="shareModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+        <div class="modal-header">
+          <h2 id="shareModalTitle">Share your schedule</h2>
+          <button class="icon-button" id="closeShareModal" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          </button>
+        </div>
+        <form id="shareForm">
+          <label class="field">
+            <span>Calendar</span>
+            <select id="shareCalendar"></select>
+          </label>
+          <label class="field">
+            <span>Add people</span>
+            <input id="sharePeople" type="text" placeholder="name or email" required />
+          </label>
+          <div class="field-grid">
+            <label class="field">
+              <span>Access</span>
+              <select id="shareAccess">
+                <option value="view">Can view</option>
+                <option value="edit">Can edit</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Share method</span>
+              <select id="shareMethod">
+                <option value="link">Copy link</option>
+                <option value="email">Open email</option>
+              </select>
+            </label>
+          </div>
+          <div class="share-preview" id="sharePreview">
+            <div class="share-preview-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+            </div>
+            <div>
+              <strong id="sharePreviewTitle">My calendar</strong>
+              <small>Only the selected calendar will be shared</small>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <span class="action-spacer"></span>
+            <button class="secondary-button" id="cancelShareModal" type="button">Cancel</button>
+            <button class="primary-button" type="submit" id="shareSubmitButton">Share calendar</button>
           </div>
         </form>
       </div>

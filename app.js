@@ -9,6 +9,15 @@ const defaultState = {
   ],
   events: [],
   hiddenCalendars: [],
+  people: [
+    { id: "sam", name: "Sam Rivera", initials: "SR", color: "#e89bb1" },
+    { id: "maya", name: "Maya Chen", initials: "MC", color: "#7eb7e8" },
+    { id: "alex", name: "Alex Morgan", initials: "AM", color: "#79c9ad" },
+  ],
+  messages: [
+    { id: "msg-1", personId: "sam", from: "them", text: "Want to study for the project review together?", time: "9:32 AM" },
+  ],
+  shares: [],
 };
 
 let state = loadState();
@@ -24,7 +33,16 @@ const viewTitle = document.querySelector("#viewTitle");
 function loadState() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (stored && Array.isArray(stored.calendars) && Array.isArray(stored.events)) return stored;
+    if (stored && Array.isArray(stored.calendars) && Array.isArray(stored.events)) {
+      return {
+        ...structuredClone(defaultState),
+        ...stored,
+        people: Array.isArray(stored.people) ? stored.people : structuredClone(defaultState.people),
+        messages: Array.isArray(stored.messages) ? stored.messages : [],
+        shares: Array.isArray(stored.shares) ? stored.shares : [],
+        hiddenCalendars: Array.isArray(stored.hiddenCalendars) ? stored.hiddenCalendars : [],
+      };
+    }
   } catch (error) {
     console.warn("Could not load saved schedule", error);
   }
@@ -149,7 +167,10 @@ function visibleEvents() {
 function render() {
   renderCalendarFilters();
   document.querySelectorAll("[data-nav]").forEach((button) => {
-    button.classList.toggle("active", button.dataset.nav === (currentView === "assignments" ? "assignments" : "calendar"));
+    const navView = currentView === "assignments" || currentView === "calendar" || currentView === "month" || currentView === "week" || currentView === "day"
+      ? (currentView === "assignments" ? "assignments" : "calendar")
+      : currentView;
+    button.classList.toggle("active", button.dataset.nav === navView);
   });
   if (currentView === "assignments") {
     calendarView.classList.add("hidden");
@@ -159,10 +180,22 @@ function render() {
     document.querySelector("#previousButton").classList.add("hidden");
     document.querySelector("#nextButton").classList.add("hidden");
     document.querySelector("#viewSelect").classList.add("hidden");
+    document.querySelector("#shareButton").classList.remove("hidden");
     renderTasks();
+  } else if (currentView === "messages") {
+    calendarView.classList.add("hidden");
+    taskView.classList.remove("hidden");
+    viewTitle.textContent = "Messages";
+    document.querySelector("#todayButton").classList.add("hidden");
+    document.querySelector("#previousButton").classList.add("hidden");
+    document.querySelector("#nextButton").classList.add("hidden");
+    document.querySelector("#viewSelect").classList.add("hidden");
+    document.querySelector("#shareButton").classList.add("hidden");
+    renderMessages();
   } else {
     calendarView.classList.remove("hidden");
     taskView.classList.add("hidden");
+    document.querySelector("#shareButton").classList.remove("hidden");
     document.querySelector("#todayButton").classList.remove("hidden");
     document.querySelector("#previousButton").classList.remove("hidden");
     document.querySelector("#nextButton").classList.remove("hidden");
@@ -172,6 +205,7 @@ function render() {
     if (currentView === "day") renderDay();
   }
   document.querySelector("#taskCount").textContent = state.events.filter((event) => event.task && !event.completed).length;
+  document.querySelector("#messageCount").textContent = state.messages.length ? String(state.messages.length) : "";
 }
 
 function monthTitle() {
@@ -281,6 +315,100 @@ function addGridListeners() {
       openEventModal(null, `${column.dataset.date}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`);
     });
   });
+}
+
+let selectedMessagePersonId = "sam";
+
+function renderMessages() {
+  const activePerson = state.people.find((person) => person.id === selectedMessagePersonId) || state.people[0];
+  const personMessages = state.messages.filter((message) => message.personId === activePerson.id);
+
+  taskView.innerHTML = `
+    <div class="messages-layout">
+      <aside class="conversation-list">
+        <div class="conversation-heading">
+          <div>
+            <h2>Messages</h2>
+            <p>${state.people.length} people</p>
+          </div>
+          <button class="icon-button" id="newMessageButton" type="button" aria-label="New message">+</button>
+        </div>
+        <div class="conversation-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+          <input id="conversationSearch" type="search" placeholder="Search people" aria-label="Search people" />
+        </div>
+        <div class="people-list">
+          ${state.people.map((person) => {
+            const latest = state.messages.filter((message) => message.personId === person.id).at(-1);
+            return `
+              <button class="person-row ${person.id === activePerson.id ? "active" : ""}" type="button" data-person-id="${person.id}">
+                <span class="person-avatar" style="--avatar-color:${person.color}">${escapeHtml(person.initials)}</span>
+                <span class="person-copy">
+                  <strong>${escapeHtml(person.name)}</strong>
+                  <small>${latest ? escapeHtml(latest.text) : "Start a conversation"}</small>
+                </span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      </aside>
+      <section class="conversation-panel">
+        <header class="conversation-header">
+          <span class="person-avatar" style="--avatar-color:${activePerson.color}">${escapeHtml(activePerson.initials)}</span>
+          <div>
+            <strong>${escapeHtml(activePerson.name)}</strong>
+            <small>Available</small>
+          </div>
+        </header>
+        <div class="message-thread" id="messageThread">
+          ${personMessages.length ? personMessages.map((message) => `
+            <div class="message-bubble ${message.from === "me" ? "mine" : "theirs"}">
+              <p>${escapeHtml(message.text)}</p>
+              <small>${escapeHtml(message.time)}</small>
+            </div>
+          `).join("") : `<div class="empty-thread"><strong>Say hello to ${escapeHtml(activePerson.name)}</strong><span>Plan together, share updates, and keep your calendar organized.</span></div>`}
+        </div>
+        <form class="message-composer" id="messageForm">
+          <input id="messageInput" type="text" placeholder="Write a message..." autocomplete="off" required />
+          <button class="primary-button" type="submit">Send</button>
+        </form>
+      </section>
+    </div>
+  `;
+
+  taskView.querySelectorAll("[data-person-id]").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectedMessagePersonId = button.dataset.personId;
+      renderMessages();
+    });
+  });
+  document.querySelector("#newMessageButton").addEventListener("click", () => {
+    document.querySelector("#conversationSearch").focus();
+  });
+  document.querySelector("#conversationSearch").addEventListener("input", (event) => {
+    const query = event.target.value.toLowerCase();
+    taskView.querySelectorAll(".person-row").forEach((row) => {
+      const person = state.people.find((item) => item.id === row.dataset.personId);
+      row.classList.toggle("hidden", !person.name.toLowerCase().includes(query));
+    });
+  });
+  document.querySelector("#messageForm").onsubmit = (event) => {
+    event.preventDefault();
+    const input = document.querySelector("#messageInput");
+    const text = input.value.trim();
+    if (!text) return;
+    state.messages.push({
+      id: uid("message"),
+      personId: activePerson.id,
+      from: "me",
+      text,
+      time: new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }),
+    });
+    saveState();
+    render();
+  };
+  const thread = document.querySelector("#messageThread");
+  thread.scrollTop = thread.scrollHeight;
 }
 
 function renderTasks() {
@@ -485,6 +613,7 @@ document.querySelector("#searchInput").addEventListener("input", (event) => {
 document.querySelectorAll("[data-nav]").forEach((button) => {
   button.addEventListener("click", () => {
     if (button.dataset.nav === "assignments") currentView = "assignments";
+    else if (button.dataset.nav === "messages") currentView = "messages";
     else {
       currentView = "month";
       document.querySelector("#viewSelectLabel").textContent = "Month";
@@ -524,10 +653,77 @@ document.querySelector("#calendarForm").addEventListener("submit", (event) => {
   render();
 });
 
+function openShareModal() {
+  const select = document.querySelector("#shareCalendar");
+  select.innerHTML = `
+    <option value="all">All calendars</option>
+    ${state.calendars.map((calendar) =>
+      `<option value="${calendar.id}">${escapeHtml(calendar.name)}</option>`
+    ).join("")}
+  `;
+  document.querySelector("#shareSubmitButton").textContent = "Share calendar";
+  document.querySelector("#shareModal").classList.remove("hidden");
+  document.querySelector("#sharePeople").focus();
+  updateSharePreview();
+}
+
+function closeShareModal() {
+  document.querySelector("#shareModal").classList.add("hidden");
+  document.querySelector("#shareForm").reset();
+}
+
+function updateSharePreview() {
+  const calendarId = document.querySelector("#shareCalendar").value;
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  document.querySelector("#sharePreviewTitle").textContent = calendar?.name || "All calendars";
+}
+
+document.querySelector("#shareButton").addEventListener("click", openShareModal);
+document.querySelector("#closeShareModal").addEventListener("click", closeShareModal);
+document.querySelector("#cancelShareModal").addEventListener("click", closeShareModal);
+document.querySelector("#shareModal").addEventListener("click", (event) => {
+  if (event.target.id === "shareModal") closeShareModal();
+});
+document.querySelector("#shareCalendar").addEventListener("change", updateSharePreview);
+document.querySelector("#shareForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const people = document.querySelector("#sharePeople").value.trim();
+  if (!people) return;
+  const calendarId = document.querySelector("#shareCalendar").value;
+  const calendar = state.calendars.find((item) => item.id === calendarId);
+  const share = {
+    id: uid("share"),
+    people,
+    calendarId,
+    access: document.querySelector("#shareAccess").value,
+  };
+  state.shares.push(share);
+  saveState();
+
+  const baseUrl = `${location.origin}${location.pathname}`;
+  const shareUrl = `${baseUrl}?calendar=${encodeURIComponent(calendarId)}`;
+  const method = document.querySelector("#shareMethod").value;
+  if (method === "email") {
+    const subject = encodeURIComponent(`HappyHelpers calendar: ${calendar?.name || "All calendars"}`);
+    const body = encodeURIComponent(`Here is the calendar link: ${shareUrl}`);
+    window.location.href = `mailto:${encodeURIComponent(people)}?subject=${subject}&body=${body}`;
+  } else {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      document.querySelector("#shareSubmitButton").textContent = "Link copied";
+    } catch (error) {
+      console.warn("Could not copy share link", error);
+      window.prompt("Copy this calendar link:", shareUrl);
+    }
+  }
+  setTimeout(closeShareModal, method === "email" ? 300 : 700);
+});
+
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeEventModal();
     closeCalendarModal();
+    closeShareModal();
     document.querySelector("#viewMenu").classList.remove("open");
   }
 });
