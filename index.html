@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fc" />
+    <title>HappyHelpers - Assignment Planner</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="Daylight home">
+          <span class="brand-mark">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <circle cx="8.5" cy="9.5" r="1" fill="currentColor" stroke="none"/>
+              <circle cx="15.5" cy="9.5" r="1" fill="currentColor" stroke="none"/>
+              <path d="M7.8 13.5c.8 2.1 2.2 3.2 4.2 3.2s3.4-1.1 4.2-3.2"/>
+            </svg>
+          </span>
+          <span>HappyHelpers</span>
+        </a>
+
+        <button class="create-button" id="createEventButton" type="button">
+          <span class="plus-icon">+</span>
+          Assignment
+          <svg class="chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 8 3 3 3-3"/></svg>
+        </button>
+
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-item active" type="button" data-nav="assignments">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></svg>
+            <span>Assignments</span>
+            <span class="nav-count" id="taskCount">0</span>
+          </button>
+          <button class="nav-item" type="button" data-nav="calendar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+            <span>Calendar</span>
+          </button>
+        </nav>
+
+        <div class="calendar-section">
+          <div class="section-heading">
+            <span>My calendars</span>
+            <button id="addCalendarButton" type="button" aria-label="Add calendar">+</button>
+          </div>
+          <div id="calendarFilters" class="calendar-filters"></div>
+        </div>
+
+        <div class="sidebar-footer">
+          <button class="profile-button" type="button" id="profileButton">
+            <span class="avatar">JD</span>
+            <span class="profile-copy">
+              <strong>Jordan Davis</strong>
+              <small>Personal account</small>
+            </span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="4" r="1"/><circle cx="10" cy="10" r="1"/><circle cx="10" cy="16" r="1"/></svg>
+          </button>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="date-navigation">
+            <button class="today-button" id="todayButton" type="button">Today</button>
+            <button class="icon-button" id="previousButton" type="button" aria-label="Previous">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg>
+            </button>
+            <button class="icon-button" id="nextButton" type="button" aria-label="Next">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg>
+            </button>
+            <h1 id="viewTitle"></h1>
+          </div>
+          <div class="topbar-actions">
+            <button class="icon-button search-button" id="searchButton" type="button" aria-label="Search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+            </button>
+            <div class="search-wrap" id="searchWrap">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg>
+              <input id="searchInput" type="search" placeholder="Search schedules" aria-label="Search schedules" />
+            </div>
+            <button class="view-select" id="viewSelect" type="button">
+              <span id="viewSelectLabel">Month</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 8 3 3 3-3"/></svg>
+            </button>
+            <div class="view-menu" id="viewMenu" role="menu">
+              <button type="button" data-view="month">Month</button>
+              <button type="button" data-view="week">Week</button>
+              <button type="button" data-view="day">Day</button>
+            </div>
+          </div>
+        </header>
+
+        <section id="calendarView" class="calendar-view" aria-label="Calendar"></section>
+        <section id="taskView" class="task-view" aria-label="Assignments"></section>
+      </main>
+    </div>
+
+    <div class="modal-backdrop hidden" id="eventModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="eventModalTitle">
+        <div class="modal-header">
+          <h2 id="eventModalTitle">Create assignment</h2>
+          <button class="icon-button" id="closeModalButton" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          </button>
+        </div>
+        <form id="eventForm">
+          <input type="hidden" id="eventId" />
+          <label class="field">
+            <span>Assignment title</span>
+            <input id="eventTitle" type="text" placeholder="What needs to be done?" required />
+          </label>
+          <div class="field-grid">
+            <label class="field">
+              <span>Assigned</span>
+              <input id="eventStart" type="datetime-local" required />
+            </label>
+            <label class="field">
+              <span>Due date</span>
+              <input id="eventEnd" type="datetime-local" required />
+            </label>
+          </div>
+          <div class="field-grid">
+            <label class="field">
+              <span>Calendar</span>
+              <select id="eventCalendar"></select>
+            </label>
+            <label class="field">
+              <span>Reminder</span>
+              <select id="eventReminder">
+                <option value="0">At time of event</option>
+                <option value="10">10 minutes before</option>
+                <option value="30">30 minutes before</option>
+                <option value="60">1 hour before</option>
+                <option value="1440">1 day before</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Details</span>
+            <textarea id="eventNotes" rows="3" placeholder="Add instructions or resources"></textarea>
+          </label>
+          <label class="check-field">
+            <input id="eventTask" type="checkbox" />
+            <span>Track as an assignment</span>
+          </label>
+          <div class="modal-actions">
+            <button class="danger-button hidden" id="deleteEventButton" type="button">Delete</button>
+            <span class="action-spacer"></span>
+            <button class="secondary-button" id="cancelModalButton" type="button">Cancel</button>
+            <button class="primary-button" type="submit">Save assignment</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="modal-backdrop hidden" id="calendarModal">
+      <div class="modal small-modal" role="dialog" aria-modal="true" aria-labelledby="calendarModalTitle">
+        <div class="modal-header">
+          <h2 id="calendarModalTitle">New calendar</h2>
+          <button class="icon-button" id="closeCalendarModal" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          </button>
+        </div>
+        <form id="calendarForm">
+          <label class="field">
+            <span>Name</span>
+            <input id="calendarName" type="text" placeholder="e.g. School" required />
+          </label>
+          <label class="field">
+            <span>Color</span>
+            <div class="color-options" id="colorOptions">
+              <button type="button" class="color-option selected" data-color="#7357e8" style="--color:#7357e8" aria-label="Purple"></button>
+              <button type="button" class="color-option" data-color="#3984e7" style="--color:#3984e7" aria-label="Blue"></button>
+              <button type="button" class="color-option" data-color="#27a98b" style="--color:#27a98b" aria-label="Green"></button>
+              <button type="button" class="color-option" data-color="#e79b39" style="--color:#e79b39" aria-label="Orange"></button>
+              <button type="button" class="color-option" data-color="#dd5c77" style="--color:#dd5c77" aria-label="Pink"></button>
+            </div>
+          </label>
+          <div class="modal-actions">
+            <span class="action-spacer"></span>
+            <button class="secondary-button" id="cancelCalendarModal" type="button">Cancel</button>
+            <button class="primary-button" type="submit">Create calendar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
