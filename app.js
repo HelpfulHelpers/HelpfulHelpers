@@ -565,7 +565,7 @@ function closeEventModal() {
   document.querySelector("#eventForm").reset();
 }
 
-document.querySelector("#eventForm").addEventListener("submit", (formEvent) => {
+document.querySelector("#eventForm").addEventListener("submit", async (formEvent) => {
   formEvent.preventDefault();
   const id = document.querySelector("#eventId").value;
   const start = new Date(document.querySelector("#eventStart").value);
@@ -590,6 +590,17 @@ document.querySelector("#eventForm").addEventListener("submit", (formEvent) => {
   if (id) state.events = state.events.map((item) => item.id === id ? data : item);
   else state.events.push(data);
   saveState();
+  if (state.settings?.emailNotifications && state.settings.notificationEmail) {
+    try {
+      await sendEmail({
+        to: state.settings.notificationEmail,
+        subject: `${id ? "Updated" : "New"} assignment: ${data.title}`,
+        text: `${data.title}\nDue: ${end.toLocaleString()}\nCalendar: ${calendarName(data.calendarId)}${data.notes ? `\n\n${data.notes}` : ""}`,
+      });
+    } catch (error) {
+      console.error("Assignment email notification failed:", error);
+    }
+  }
   closeEventModal();
   render();
 });
@@ -722,6 +733,17 @@ document.querySelector("#shareModal").addEventListener("click", (event) => {
   if (event.target.id === "shareModal") closeShareModal();
 });
 document.querySelector("#shareCalendar").addEventListener("change", updateSharePreview);
+async function sendEmail({ to, subject, text }) {
+  const response = await fetch("/api/send-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ to, subject, text }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Could not send email.");
+  return result;
+}
+
 document.querySelector("#shareForm").addEventListener("submit", async (event) => {
   event.preventDefault();
   const people = document.querySelector("#sharePeople").value.trim();
@@ -741,9 +763,19 @@ document.querySelector("#shareForm").addEventListener("submit", async (event) =>
   const shareUrl = `${baseUrl}?calendar=${encodeURIComponent(calendarId)}`;
   const method = document.querySelector("#shareMethod").value;
   if (method === "email") {
-    const subject = encodeURIComponent(`HappyHelpers calendar: ${calendar?.name || "All calendars"}`);
-    const body = encodeURIComponent(`Here is the calendar link: ${shareUrl}`);
-    window.location.href = `mailto:${encodeURIComponent(people)}?subject=${subject}&body=${body}`;
+    try {
+      await sendEmail({
+        to: people,
+        subject: `HappyHelpers calendar: ${calendar?.name || "All calendars"}`,
+        text: `${currentAccount?.displayName || "Someone"} shared the ${calendar?.name || "all calendars"} calendar with you (${share.access}).\n\nOpen it here:\n${shareUrl}`,
+      });
+      document.querySelector("#shareSubmitButton").textContent = "Email sent";
+    } catch (error) {
+      console.error("Email send failed:", error);
+      document.querySelector("#shareSubmitButton").textContent = "Send failed";
+      document.querySelector("#shareSubmitButton").title = error.message;
+      return;
+    }
   } else {
     try {
       await navigator.clipboard.writeText(shareUrl);
@@ -874,7 +906,7 @@ function openSettingsModal() {
   document.querySelector("#brightnessSetting").value = settings.brightness;
   document.querySelector("#compactSetting").checked = settings.compact;
   document.querySelector("#emailNotificationsSetting").checked = settings.emailNotifications;
-  document.querySelector("#notificationEmailSetting").value = settings.notificationEmail || currentAccount?.identity || "";
+  document.querySelector("#notificationEmailSetting").value = settings.notificationEmail || currentAccount?.identity || "h28653832@gmail.com";
   document.querySelector("#reminderSetting").value = settings.reminder;
   document.querySelector("#weekStartSetting").value = String(settings.weekStart);
   document.querySelector("#settingsModal").classList.remove("hidden");
